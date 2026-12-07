@@ -9,7 +9,29 @@ env:
   GIT_DEFAULT_HASH: sha256
 
 jobs:
-  check:
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint (ruff)
+        run: make lint
+
+      - name: Typecheck (mypy)
+        run: make typecheck
+
+  test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -28,12 +50,6 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
-
-      - name: Lint (ruff)
-        run: make lint
-
-      - name: Typecheck (mypy)
-        run: make typecheck
 
       - name: Test (pytest)
         run: make test
