@@ -3,10 +3,36 @@ name = "kredobank-parser"
 version = "0.1.0"
 description = "Minimal Kredobank PDF account statement parser and CLI"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "vlshe" }]
 requires-python = ">=3.12"
+keywords = [
+    "kredobank",
+    "pdf",
+    "statement",
+    "parser",
+    "banking",
+    "finance",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial",
+    "Typing :: Typed",
+]
 dependencies = [
     "pymupdf>=1.24.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/vlshe/kredobank-parser"
+Repository = "https://github.com/vlshe/kredobank-parser"
+Issues = "https://github.com/vlshe/kredobank-parser/issues"
 
 [project.scripts]
 kredobank-parser = "kredobank_parser.cli:main"
@@ -19,11 +45,20 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kredobank_parser"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/",
+    "tests/",
+    "README.md",
+    "LICENSE",
+    "pyproject.toml",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

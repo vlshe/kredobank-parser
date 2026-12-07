@@ -1,4 +1,4 @@
-.PHONY: sync lint format typecheck test check
+.PHONY: sync lint format typecheck test build check
 
 sync:
 	uv sync
@@ -16,5 +16,9 @@ typecheck:
 
 test:
 	uv run pytest -v
+
+build:
+	rm -rf dist
+	uv build
 
 check: lint typecheck test

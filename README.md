@@ -2,7 +2,19 @@
 
 Kredobank PDF account statement parser and CLI (`uv`, `pymupdf`, `ruff`, `mypy --strict`).
 
-## Setup
+## Installation
+
+```bash
+uv tool install kredobank-parser
+```
+
+Or with `pip`:
+
+```bash
+pip install kredobank-parser
+```
+
+Local development setup:
 
 ```bash
 uv sync
@@ -52,17 +64,14 @@ assert statement.is_balanced()
 transactions = parse_pdf("statement.pdf")
 ```
 
-## Development Checks
+## Development & Release
 
 ```bash
 make check
+make build
 ```
 
-Individual commands:
-
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src tests
-uv run pytest -v
-```
+Publishing uses GitHub Actions OIDC Trusted Publishing ([publish.yml](.github/workflows/publish.yml)):
+1. Bump `version` in `pyproject.toml` and merge to `main`.
+2. When `v<version>` does not yet exist as a tag, `publish.yml` automatically runs checks, builds `dist/`, publishes to PyPI, and creates the `v<version>` tag and GitHub Release with build artifacts attached.
+3. Edits to `pyproject.toml` that do not change `version` are skipped cleanly. Manual `workflow_dispatch` supports publishing to `testpypi` or `pypi`.
