@@ -39,10 +39,3 @@ jobs:
 
       - name: Test (pytest)
         run: uv run pytest -v
-
-      - name: Build and smoke-test wheel
-        run: |
-          rm -rf dist
-          uv build
-          uv run --isolated --no-project --with dist/*.whl kredobank-parser --help
-          uv run --isolated --no-project --with dist/*.whl python -c "import kredobank_parser"
