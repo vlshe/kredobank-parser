@@ -82,16 +82,10 @@ jobs:
         run: uv sync --locked
 
       - name: Lint, typecheck, and test
-        run: |
-          uv run ruff check .
-          uv run ruff format --check .
-          uv run mypy src tests
-          uv run pytest -v
+        run: make check
 
       - name: Build sdist and wheel
-        run: |
-          rm -rf dist
-          uv build
+        run: make build
 
       - name: Smoke-test built wheel
         run: |
