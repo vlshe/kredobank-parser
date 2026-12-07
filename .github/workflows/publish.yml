@@ -6,14 +6,6 @@ on:
     paths:
       - pyproject.toml
   workflow_dispatch:
-    inputs:
-      target:
-        description: Package index target
-        type: choice
-        default: testpypi
-        options:
-          - testpypi
-          - pypi
 
 env:
   GIT_DEFAULT_HASH: sha256
@@ -98,32 +90,8 @@ jobs:
           name: dist
           path: dist/
 
-  publish-testpypi:
-    needs: [check-version, build]
-    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
-    runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/kredobank-parser
-    permissions:
-      id-token: write
-
-    steps:
-      - name: Download distribution artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-
-      - name: Setup uv
-        uses: astral-sh/setup-uv@v6
-
-      - name: Publish to TestPyPI
-        run: uv publish --publish-url https://test.pypi.org/legacy/
-
   publish-pypi:
     needs: [check-version, build]
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
     runs-on: ubuntu-latest
     environment:
       name: pypi

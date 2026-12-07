@@ -74,4 +74,4 @@ make build
 Publishing uses GitHub Actions OIDC Trusted Publishing ([publish.yml](.github/workflows/publish.yml)):
 1. Bump `version` in `pyproject.toml` and merge to `main`.
 2. When `v<version>` does not yet exist as a tag, `publish.yml` automatically runs checks, builds `dist/`, publishes to PyPI, and creates the `v<version>` tag and GitHub Release with build artifacts attached.
-3. Edits to `pyproject.toml` that do not change `version` are skipped cleanly. Manual `workflow_dispatch` supports publishing to `testpypi` or `pypi`.
+3. Edits to `pyproject.toml` that do not change `version` are skipped cleanly. Manual `workflow_dispatch` is also supported.
