@@ -1,8 +1,10 @@
 name: Publish
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - pyproject.toml
   workflow_dispatch:
     inputs:
       target:
@@ -16,11 +18,54 @@ on:
 env:
   GIT_DEFAULT_HASH: sha256
 
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
 jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      tag_exists: ${{ steps.version.outputs.tag_exists }}
+      should_release: ${{ steps.version.outputs.should_release }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check pyproject.toml version against existing tags
+        id: version
+        shell: bash
+        run: |
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          TAG="v${VERSION}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            TAG_EXISTS="true"
+          else
+            TAG_EXISTS="false"
+          fi
+
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" || "${TAG_EXISTS}" == "false" ]]; then
+            SHOULD_RELEASE="true"
+          else
+            SHOULD_RELEASE="false"
+          fi
+
+          {
+            echo "version=${VERSION}"
+            echo "tag=${TAG}"
+            echo "tag_exists=${TAG_EXISTS}"
+            echo "should_release=${SHOULD_RELEASE}"
+          } >> "${GITHUB_OUTPUT}"
+
   build:
+    needs: check-version
+    if: needs.check-version.outputs.should_release == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -35,19 +80,6 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
-
-      - name: Verify release tag matches package version
-        if: github.event_name == 'release'
-        run: |
-          uv run python -c '
-          import os, tomllib
-          with open("pyproject.toml", "rb") as f:
-              version = tomllib.load(f)["project"]["version"]
-          expected = f"v{version}"
-          actual = os.environ["GITHUB_REF_NAME"]
-          if actual != expected:
-              raise SystemExit(f"Tag {actual!r} does not match pyproject.toml version {expected!r}")
-          '
 
       - name: Lint, typecheck, and test
         run: |
@@ -73,7 +105,7 @@ jobs:
           path: dist/
 
   publish-testpypi:
-    needs: build
+    needs: [check-version, build]
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
     runs-on: ubuntu-latest
     environment:
@@ -96,8 +128,8 @@ jobs:
         run: uv publish --publish-url https://test.pypi.org/legacy/
 
   publish-pypi:
-    needs: build
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
+    needs: [check-version, build]
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -117,3 +149,28 @@ jobs:
 
       - name: Publish to PyPI
         run: uv publish
+
+  github-release:
+    needs: [check-version, publish-pypi]
+    if: needs.check-version.outputs.tag_exists == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Create git tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check-version.outputs.tag }}
+        run: |
+          gh release create "${TAG}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "${TAG}" \
+            --generate-notes
