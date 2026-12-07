@@ -30,12 +30,10 @@ jobs:
         run: uv sync --locked
 
       - name: Lint (ruff)
-        run: |
-          uv run ruff check .
-          uv run ruff format --check .
+        run: make lint
 
       - name: Typecheck (mypy)
-        run: uv run mypy src tests
+        run: make typecheck
 
       - name: Test (pytest)
-        run: uv run pytest -v
+        run: make test
