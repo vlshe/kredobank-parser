@@ -2,10 +2,13 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from html import escape
 from pathlib import Path
 
 import pymupdf
+from openpyxl import Workbook
+from openpyxl.worksheet.worksheet import Worksheet
 
 from kredobank_parser.models import Currency
 
@@ -232,4 +235,127 @@ def build_statement_pdf(
         page.insert_htmlbox(pymupdf.Rect(24, 24, 571, 1576), html)
     doc.save(path)
     doc.close()
+    return path
+
+
+def _minor_to_float(amount_minor: int) -> float:
+    """Convert integer minor units to a float through exact Decimal division."""
+    return float(Decimal(amount_minor) / 100)
+
+
+def _write_header_row(
+    ws: Worksheet,
+    row_idx: int,
+    label: str,
+    value: str | float,
+) -> None:
+    """Write a merged A:C label and D:E value row in the statement header."""
+    ws[f"A{row_idx}"] = label
+    ws.merge_cells(f"A{row_idx}:C{row_idx}")
+    ws[f"D{row_idx}"] = value
+    ws.merge_cells(f"D{row_idx}:E{row_idx}")
+
+
+def _write_xlsx_header(
+    ws: Worksheet,
+    cfg: SyntheticConfig,
+    closing_balance: int,
+    total_expenses: int,
+    total_income: int,
+) -> None:
+    """Populate the synthetic Kredobank statement header and table header rows."""
+    ws["A1"] = "Акціонерне товариство «Кредобанк»"
+    ws.merge_cells("A1:E1")
+    ws["A2"] = "01001, Київ, вул. Тестова, 1"
+    ws.merge_cells("A2:E2")
+    ws["A4"] = "Рух коштів за рахунком"
+    ws.merge_cells("A4:E4")
+
+    header_entries: tuple[tuple[int, str, str | float], ...] = (
+        (6, "Рахунок", cfg.iban),
+        (7, "Валюта рахунку", cfg.currency),
+        (8, "Період", f"з {cfg.period_start} р. по {cfg.period_end} р."),
+        (9, "Сформовано", cfg.generated_at),
+        (11, "Клієнт", "Тестовий Клієнт Іванович"),
+        (12, "ІПН", "1111111111"),
+        (13, "Паспорт", "Тестовий документ серії АА, AA 111111, 0001, 01.01.2020"),
+        (
+            15,
+            "Баланс на початок періоду (з врахуванням суми кредитного ліміту):",
+            _minor_to_float(cfg.opening_balance),
+        ),
+        (
+            16,
+            "Баланс на кінець періоду (з врахуванням суми кредитного ліміту):",
+            _minor_to_float(closing_balance),
+        ),
+        (17, f"Кредитний ліміт (станом на {cfg.period_end}):", 0.0),
+        (18, f"Заборгованість (станом на {cfg.period_end}):", 0.0),
+        (20, "Сума витрат за період:", _minor_to_float(total_expenses)),
+        (21, "Сума зарахувань за період:", _minor_to_float(total_income)),
+    )
+    for row_idx, label, value in header_entries:
+        _write_header_row(ws, row_idx, label, value)
+
+    ws["A23"] = "Дата"
+    ws.merge_cells("A23:A26")
+    ws["B23"] = "Номер документа"
+    ws.merge_cells("B23:B26")
+    ws["C23"] = "Деталі операції"
+    ws.merge_cells("C23:D26")
+    ws["E23"] = "Сума у валюті рахунку"
+    ws.merge_cells("E23:E26")
+
+
+def build_statement_xlsx(
+    path: Path,
+    rows: Sequence[SyntheticRow] | None = None,
+    config: SyntheticConfig | None = None,
+    *,
+    split_detail_rows: bool = True,
+) -> Path:
+    """Render an anonymized Kredobank statement to an XLSX workbook."""
+    cfg = SyntheticConfig() if config is None else config
+    row_list = list(default_synthetic_rows() if rows is None else rows)
+    total_income = sum(r.amount_minor for r in row_list if r.amount_minor > 0)
+    total_expenses = sum(-r.amount_minor for r in row_list if r.amount_minor < 0)
+    closing_balance = (
+        cfg.opening_balance + total_income - total_expenses
+        if cfg.closing_balance_override is None
+        else cfg.closing_balance_override
+    )
+
+    wb = Workbook()
+    try:
+        ws = wb.worksheets[0]
+        ws.title = "Sheet1"
+        _write_xlsx_header(ws, cfg, closing_balance, total_expenses, total_income)
+
+        row_idx = 27
+        for row in row_list:
+            next_row = row_idx + 1
+            ws[f"A{row_idx}"] = row.date_str
+            ws.merge_cells(f"A{row_idx}:A{next_row}")
+            ws[f"B{row_idx}"] = row.doc_number
+            ws.merge_cells(f"B{row_idx}:B{next_row}")
+            ws[f"E{row_idx}"] = _minor_to_float(row.amount_minor)
+            ws.merge_cells(f"E{row_idx}:E{next_row}")
+
+            if split_detail_rows and row.overflow_lines:
+                ws[f"C{row_idx}"] = " ".join(row.detail_lines)
+                ws.merge_cells(f"C{row_idx}:D{row_idx}")
+                ws[f"C{next_row}"] = " ".join(row.overflow_lines)
+                ws.merge_cells(f"C{next_row}:D{next_row}")
+            else:
+                ws[f"C{row_idx}"] = " ".join((*row.detail_lines, *row.overflow_lines))
+                ws.merge_cells(f"C{row_idx}:D{next_row}")
+
+            row_idx += 2
+
+        ws[f"A{row_idx}"] = "Вклади гарантуються відповідно до чинного законодавства."
+        ws.merge_cells(f"A{row_idx}:E{row_idx}")
+        wb.save(path)
+    finally:
+        wb.close()
+
     return path
