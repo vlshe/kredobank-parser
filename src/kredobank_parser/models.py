@@ -1,32 +1,66 @@
 """Domain models for parsed Kredobank account statements."""
 
+import datetime as dt
 from dataclasses import dataclass
-from datetime import date, datetime
 from typing import Literal
+
+__all__ = ["Currency", "OutputFormat", "ParseMode", "Statement", "StatementSummary", "Transaction"]
 
 type Currency = Literal["UAH", "USD", "EUR"]
 type OutputFormat = Literal["json", "csv"]
+type ParseMode = Literal["raw", "details"]
 
 
 @dataclass(frozen=True, slots=True)
 class Transaction:
     """Single transaction entry from a Kredobank statement."""
 
-    date: date
+    date: dt.date
     doc_number: str
     details: str
     amount: int
     currency: Currency = "UAH"
+    posted_date: dt.date | None = None
+    operation_at: dt.datetime | None = None
+    original_amount: int | None = None
+    original_currency: str | None = None
+    operation: str | None = None
+    terminal_id: str | None = None
+    acquirer: str | None = None
+    merchant: str | None = None
+    merchant_ref: str | None = None
+    card_bin: str | None = None
+    card_last4: str | None = None
 
-    def to_dict(self) -> dict[str, str | int]:
-        """Serialize the transaction to a JSON/CSV-ready dictionary."""
-        return {
+    def to_dict(self, *, mode: ParseMode | None = None) -> dict[str, str | int | None]:
+        """Serialize the transaction using the requested or inferred mode."""
+        effective_mode = (
+            mode if mode is not None else ("raw" if self.posted_date is None else "details")
+        )
+        output: dict[str, str | int | None] = {
             "date": self.date.isoformat(),
             "doc_number": self.doc_number,
             "details": self.details,
             "amount": self.amount,
             "currency": self.currency,
         }
+        if effective_mode == "details":
+            output.update(
+                {
+                    "posted_date": self.posted_date.isoformat() if self.posted_date else None,
+                    "operation_at": self.operation_at.isoformat() if self.operation_at else None,
+                    "original_amount": self.original_amount,
+                    "original_currency": self.original_currency,
+                    "operation": self.operation,
+                    "terminal_id": self.terminal_id,
+                    "acquirer": self.acquirer,
+                    "merchant": self.merchant,
+                    "merchant_ref": self.merchant_ref,
+                    "card_bin": self.card_bin,
+                    "card_last4": self.card_last4,
+                },
+            )
+        return output
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,9 +69,9 @@ class StatementSummary:
 
     account_iban: str
     currency: Currency
-    period_start: date
-    period_end: date
-    generated_at: datetime | None
+    period_start: dt.date
+    period_end: dt.date
+    generated_at: dt.datetime | None
     opening_balance: int
     closing_balance: int
     credit_limit: int

@@ -12,7 +12,7 @@ _KYIV_TZ = ZoneInfo("Europe/Kyiv")
 
 
 def test_transaction_defaults_and_serialization() -> None:
-    """Verify default currency and dictionary serialization for Transaction."""
+    """Verify that unset details fields leave the default output in raw mode."""
     txn = Transaction(
         date=date(2024, 3, 14),
         doc_number="74829103",
@@ -20,13 +20,73 @@ def test_transaction_defaults_and_serialization() -> None:
         amount=-41235,
     )
     assert txn.currency == "UAH"
-    assert txn.to_dict() == {
+    raw = {
         "date": "2024-03-14",
         "doc_number": "74829103",
         "details": "POS payment",
         "amount": -41235,
         "currency": "UAH",
     }
+    assert txn.to_dict() == txn.to_dict(mode="raw") == raw
+    assert txn.to_dict(mode="details") == {
+        **raw,
+        "posted_date": None,
+        "operation_at": None,
+        "original_amount": None,
+        "original_currency": None,
+        "operation": None,
+        "terminal_id": None,
+        "acquirer": None,
+        "merchant": None,
+        "merchant_ref": None,
+        "card_bin": None,
+        "card_last4": None,
+    }
+
+
+def test_transaction_details_serialization() -> None:
+    """Verify ISO dates, details field order, and the explicit raw override."""
+    txn = Transaction(
+        date=date(2026, 3, 12),
+        doc_number="DEMO-001",
+        details="Synthetic card purchase",
+        amount=-4321,
+        posted_date=date(2026, 3, 14),
+        operation_at=datetime(2026, 3, 12, 9, 15, 30, tzinfo=_KYIV_TZ),
+        original_amount=123,
+        original_currency="PLN",
+        operation="POS",
+        terminal_id="TEST001",
+        acquirer="DEMO ACQUIRER",
+        merchant="DEMO SHOP",
+        merchant_ref="DEMO_REF",
+        card_bin="4242",
+        card_last4="8421",
+    )
+    raw = {
+        "date": "2026-03-12",
+        "doc_number": "DEMO-001",
+        "details": "Synthetic card purchase",
+        "amount": -4321,
+        "currency": "UAH",
+    }
+    details = {
+        **raw,
+        "posted_date": "2026-03-14",
+        "operation_at": "2026-03-12T09:15:30+02:00",
+        "original_amount": 123,
+        "original_currency": "PLN",
+        "operation": "POS",
+        "terminal_id": "TEST001",
+        "acquirer": "DEMO ACQUIRER",
+        "merchant": "DEMO SHOP",
+        "merchant_ref": "DEMO_REF",
+        "card_bin": "4242",
+        "card_last4": "8421",
+    }
+    assert list(txn.to_dict().items()) == list(details.items())
+    assert list(txn.to_dict(mode="details").items()) == list(details.items())
+    assert list(txn.to_dict(mode="raw").items()) == list(raw.items())
 
 
 def test_transaction_is_frozen() -> None:
@@ -39,6 +99,9 @@ def test_transaction_is_frozen() -> None:
     )
     with pytest.raises(FrozenInstanceError):
         txn.amount = 0  # type: ignore[misc]
+    with pytest.raises(FrozenInstanceError):
+        txn.posted_date = date(2024, 3, 15)  # type: ignore[misc]
+    assert not hasattr(txn, "__dict__")
 
 
 def test_statement_reconciliation() -> None:
