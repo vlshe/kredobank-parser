@@ -14,6 +14,9 @@ on:
       - .github/workflows/api-image.yml
   workflow_dispatch:
 
+env:
+  GIT_DEFAULT_HASH: sha256
+
 permissions:
   contents: read
   packages: write
