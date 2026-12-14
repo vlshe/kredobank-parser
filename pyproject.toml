@@ -40,6 +40,11 @@ Issues = "https://github.com/vlshe/kredobank-parser/issues"
 kredobank-parser = "kredobank_parser.cli:main"
 
 [dependency-groups]
+api = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.34.0",
+    "httpx>=0.28.0",
+]
 dev = [
     "mypy>=1.15.0",
     "pytest>=8.3.0",
@@ -50,6 +55,10 @@ dev = [
 [build-system]
 requires = ["hatchling>=1.27.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build]
+# The sdist tests/ pattern also matches api/tests/.
+exclude = ["/api"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kredobank_parser"]
@@ -86,10 +95,11 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+"api/tests/**/*.py" = ["PLR2004", "S101"]
 "tests/**/*.py" = ["PLR2004", "S101"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["kredobank_parser", "tests"]
+known-first-party = ["api", "kredobank_parser", "tests"]
 
 [tool.mypy]
 python_version = "3.12"
