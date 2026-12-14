@@ -98,6 +98,33 @@ assert detailed.is_balanced()
 transactions = parse_file("statement.xlsx", mode="details")
 ```
 
+## HTTP API
+
+The optional HTTP API is not part of the PyPI package. Start it from the repository:
+
+```bash
+uv run --locked --group api uvicorn api.main:app --port 8000 --no-access-log
+```
+
+Or run the container image with a read-only root filesystem:
+
+```bash
+docker run --rm --read-only --tmpfs /tmp:size=64m -p 127.0.0.1:8000:8000 \
+  ghcr.io/vlshe/kredobank-parser-api:0.2.0
+```
+
+`GET /healthz` returns `{"status":"ok"}`. Send a raw statement as the request body to parse it.
+Set `format` to `pdf` or `xlsx`. The maximum body size is 10 MiB.
+
+```bash
+curl --fail-with-body -H 'Content-Type: application/octet-stream' \
+  --data-binary @statement.xlsx 'http://127.0.0.1:8000/v1/kredobank/parse?format=xlsx'
+```
+
+The response includes a SHA-256 digest, the account summary, and the transactions.
+The API does not provide authentication. Restrict access to trusted clients.
+Run `make check-api` to lint, typecheck, and test the API.
+
 ## Development & Release
 
 ```bash
